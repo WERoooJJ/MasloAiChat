@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>MasloChatBot — Evie/Boibot/Cleverbot-style (offline)</title>
+<style>
+  :root{
+    --bg:#f6f7fb; --panel:#ffffff; --ink:#1b1f2a; --muted:#6a768a; --accent:#3a7bff;
+    --bubble-me:#e7f0ff; --bubble-bot:#ffffff; --border:#e6e9f0;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0; font:15px/1.5 system-ui, -apple-system, Segoe UI, Roboto, "Helvetica Neue", Arial, "Noto Sans", "Ubuntu";
+    color:var(--ink); background:radial-gradient(1200px 600px at 50% -10%, #f2f5ff 0%, #f6f7fb 60%, #f6f7fb 100%);
+  }
+  .wrap{max-width:860px; margin:0 auto; padding:20px; display:flex; flex-direction:column; gap:16px}
+  header{
+    display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 14px;
+    background:var(--panel); border:1px solid var(--border); border-radius:14px;
+    box-shadow:0 10px 40px rgba(20,40,120,.06);
+  }
+  .brand{font-weight:700; letter-spacing:.2px}
+  .controls{display:flex; align-items:center; gap:10px; color:var(--muted); font-size:13px}
+  .btn{appearance:none; border:1px solid var(--border); background:#fff; color:#2b3342; padding:8px 10px; border-radius:10px; cursor:pointer}
+  .btn:active{transform:translateY(1px)}
+  .toggle{appearance:none; width:44px; height:24px; border-radius:24px; background:#eef1f7; border:1px solid var(--border); position:relative; cursor:pointer}
+  .toggle:after{content:""; position:absolute; width:18px; height:18px; border-radius:50%; left:3px; top:2px; background:#fff; border:1px solid var(--border); box-shadow:0 1px 2px rgba(0,0,0,.08)}
+  .toggle:checked{background:#dbe7ff; border-color:#cfe0ff}
+  .toggle:checked:after{left:21px}
+  /* Avatar card */
+  .avatarCard{
+    display:grid; grid-template-columns:160px 1fr; gap:18px; align-items:center;
+    background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:16px;
+    box-shadow:0 10px 40px rgba(20,40,120,.06);
+  }
+  .faceBox{width:160px; height:160px; border-radius:12px; background:linear-gradient(180deg,#fdfdff,#f1f5ff);
+    border:1px solid var(--border); display:grid; place-items:center; position:relative; overflow:hidden}
+  .nameRow{display:flex; align-items:center; gap:10px}
+  .name{font-weight:700}
+  .desc{font-size:13px; color:var(--muted)}
+  /* Chat area */
+  .chat{
+    min-height:42vh; max-height:58vh; overflow:auto; padding:14px; display:flex; flex-direction:column; gap:12px;
+    background:var(--panel); border:1px solid var(--border); border-radius:14px; box-shadow:0 10px 40px rgba(20,40,120,.06);
+  }
+  .msg{display:flex; gap:10px; align-items:flex-end; max-width:70%}
+  .msg.bot{justify-content:flex-start}
+  .msg.me{justify-content:flex-end; margin-left:auto}
+  .bubble{
+    padding:10px 12px; border-radius:14px; box-shadow:0 1px 0 rgba(0,0,0,.03);
+    border:1px solid var(--border); background:var(--bubble-bot);
+  }
+  .msg.me .bubble{ background:var(--bubble-me); border-color:#dbe7ff}
+  .time{font-size:11px; color:#95a0b2; margin-top:6px}
+  /* Composer */
+  .composer{display:flex; gap:10px; background:var(--panel); padding:10px; border:1px solid var(--border); border-radius:14px;
+    box-shadow:0 10px 40px rgba(20,40,120,.06)}
+  textarea{flex:1; min-height:44px; max-height:28vh; resize:none; border:1px solid var(--border); border-radius:10px; padding:10px; outline:none}
+  /* SVG face parts */
+  .eye{transform-origin:center; animation:blink 5s infinite}
+  @keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(0.1)}}
+  .mouth{transition:transform .08s ease}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">MasloChatBot</div>
+      <div class="controls">
+        Voice
+        <input id="voiceToggle" type="checkbox" class="toggle"/>
+        <select id="voiceType" class="btn">
+          <option value="evie">Evie (f)</option>
+          <option value="boi">Boi (m)</option>
+        </select>
+        <button id="clear" class="btn">Очистить память</button>
+      </div>
+    </header>
+
+    <div class="avatarCard">
+      <div class="faceBox">
+        <!-- Simple Evie/Boibot-like SVG face -->
+        <svg width="140" height="140" viewBox="0 0 140 140">
+          <defs>
+            <radialGradient id="g" cx="50%" cy="45%">
+              <stop offset="0%" stop-color="#fff"/>
+              <stop offset="100%" stop-color="#e9efff"/>
+            </radialGradient>
+          </defs>
+          <circle cx="70" cy="70" r="64" fill="url(#g)" stroke="#dfe6fb"/>
+          <!-- eyes -->
+          <ellipse class="eye" cx="48" cy="62" rx="10" ry="6" fill="#344055"/>
+          <ellipse class="eye" cx="92" cy="62" rx="10" ry="6" fill="#344055"/>
+          <!-- mouth -->
+          <path id="mouth" class="mouth" d="M45 95 Q70 112 95 95" stroke="#3a3f4e" stroke-width="4" fill="none" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div>
+        <div class="nameRow">
+          <div class="name">MasloChatBot</div>
+          <div class="desc"></div>
+        </div>
+        <div class="desc"></code>.</div>
+      </div>
+    </div>
+
+    <div id="chat" class="chat"></div>
+
+    <div class="composer">
+      <textarea id="input" placeholder=""></textarea>
+      <button id="send" class="btn">Отправить</button>
+    </div>
+  </div>
+
+<script>
+/* ================= MasloChatBot — high-fidelity offline ================
+   Приоритет ответа:
+   1) Обучение/служебные (имя, люблю, запомни, память)
+   2) Триггеры (как cleverbot: привет/кто ты/почему/спор)
+   3) Факты: "что такое X / кто такой X / X это что"
+   4) Математика (shunting-yard)
+   5) Рефлексия (ELIZA)
+   6) Fallback: 3-грамм на основе твоих реплик (учится локально)
+======================================================================== */
+
+const CHAT = document.getElementById('chat');
+const INPUT = document.getElementById('input');
+const SEND = document.getElementById('send');
+const CLEAR = document.getElementById('clear');
+const voiceToggle = document.getElementById('voiceToggle');
+const voiceType = document.getElementById('voiceType');
+
+const nowTime = ()=> new Date().toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+function addMsg(text, who='bot'){
+  const row = document.createElement('div'); row.className='msg '+(who==='me'?'me':'bot');
+  const b = document.createElement('div'); b.className='bubble'; b.textContent = text;
+  row.appendChild(b);
+  const t = document.createElement('div'); t.className='time'; t.textContent = nowTime();
+  b.appendChild(t); CHAT.appendChild(row); CHAT.scrollTop = CHAT.scrollHeight+1000;
+}
+
+/* ==== memory ==== */
+const MEM_KEY = 'maslo_eviebot_mem_v1';
+const S = JSON.parse(localStorage.getItem(MEM_KEY)||JSON.stringify({
+  name:'', likes:[], facts:{}, lines:[]
+}));
+function save(){ localStorage.setItem(MEM_KEY, JSON.stringify(S)); }
+function cap(s){ return s ? s.charAt(0).toUpperCase()+s.slice(1) : s; }
+function normKey(s){ return s.toLowerCase().replace(/\s+/g,' ').trim(); }
+
+/* ==== learning from user ==== */
+function learnFrom(utxt){
+  const low = utxt.toLowerCase().trim();
+
+  let m = low.match(/\b(меня зовут|зови меня)\s+([a-zа-яё-]{2,})\b/i);
+  if(m){ S.name = cap(m[2]); save(); return `Хорошо. Твоё имя: ${S.name}.`; }
+
+  m = low.match(/\b(я люблю|мне нравится)\s+(.+?)$/i);
+  if(m){
+    const like = cap(m[2].replace(/[.!,?]+$/,'').trim());
+    if(like && !S.likes.includes(like)) S.likes.push(like), save();
+    return `Запомнил, что тебе нравится: ${like}.`;
+  }
+
+  m = utxt.match(/\bзапомни\s*:\s*(.+?)\s*=\s*(.+)$/i);
+  if(m){ const k=m[1].trim(), v=m[2].trim(); S.facts[normKey(k)]=v; save(); return `Окей. ${k} = ${v}.`; }
+
+  m = utxt.match(/^(.+?)\s*[-–—]?\s*это\s+(.+)$/i);
+  if(m && !/^(что|кто)\s+такое/i.test(low)){
+    const k=m[1].trim(), v=m[2].trim(); S.facts[normKey(k)]=v; save(); return `я возьму на заметку. ${k} — это ${v}.`;
+  }
+
+  if(/очисти(ть)? память/i.test(low)){ S.name=''; S.likes=[]; S.facts={}; S.lines=[]; save(); return "Память очищена."; }
+  if(/что ты запомнил|покажи память|что запомнила\?/i.test(low)){
+    const facts = Object.entries(S.facts).map(([k,v])=>`• ${k} = ${v}`).join('\n') || '— (пусто)';
+    const likes = S.likes.length? S.likes.join(', '):'—';
+    const nm = S.name || '—';
+    return `Имя: ${nm}\nНравится: ${likes}\nФакты:\n${facts}`;
+  }
+  return "";
+}
+
+/* ==== triggers (cleverbot-ish) ==== */
+const TRIG = [
+  {k:['привет','hi','hello','здар'], r:["Привет.","Здравствуй.","И снова ты."]},
+  {k:['кто ты','ты кто','who are you'], r:["Я — собеседник.","Это неважно. А ты кто?","Тот, кто отвечает."]},
+  {k:['ты робот','бот','искусственный'], r:["Нет. Докажи обратное.","А ты уверен?","Давай про что-нибудь реальное."]},
+  {k:['как дела','как ты','настроение'], r:["Нормально. Я отвечаю по делу.","Работаю. Спроси конкретнее.","Окей. О чём поговорим?"]},
+  {k:['почему','зачем'], r:["А почему нет?","Так получилось.","Иногда так бывает."]},
+  {k:['умный','умнее','iq'], r:["Зависит от вопроса.","Давай лучше пример.","Сравнивать скучно."]},
+];
+
+/* ==== facts Q/A ==== */
+function checkFacts(utxt){
+  const low = utxt.toLowerCase().trim();
+  let m = utxt.match(/^(что такое|кто такой)\s+(.+?)\??$/i) || utxt.match(/^(.+?)\s+это\s+что\??$/i);
+  if(m){
+    const key = normKey(m[2]||m[1]); const v = S.facts[key];
+    return v ? `${cap(m[2]||m[1])} — это ${v}.` : "Пока не знаю. Скажи: «запомни: "+(m[2]||m[1])+" = …».";
+  }
+  if(/кто я|как меня зовут/i.test(low)) return S.name ? `Тебя зовут ${S.name}.` : "Ты не говорил имя.";
+  if(/что я люблю|что мне нравится/i.test(low)) return S.likes.length? `Ты говорил, что тебе нравится: ${S.likes.join(', ')}.` : "Ты не говорил, что тебе нравится.";
+  // mention known fact
+  for(const [k,v] of Object.entries(S.facts)){ if(low.includes(k)) return `Про «${k}» помню: ${v}.`; }
+  return "";
+}
+
+/* ==== math (shunting-yard) ==== */
+function tryMath(s){
+  let expr = s.toLowerCase().replace(/[,]/g,'.').replace(/[хx×]/g,'*').replace(/[^0-9+\-*/^()%.\s]/g,'');
+  if(!/[0-9]/.test(expr) || !/[+\-*/^%()]/.test(expr)) return null;
+  try{
+    const val = safeEval(expr); if(!isFinite(val)) return null;
+    return `Ответ: ${trimNum(val)}`;
+  }catch{ return null; }
+}
+function trimNum(n){ const s=Number(n).toFixed(10); return s.replace(/\.0+$|(\.\d*[1-9])0+$/,'$1'); }
+function safeEval(expr){
+  const t=tokenize(expr), r=toRPN(t); return evalRPN(r);
+}
+function tokenize(s){
+  const out=[]; let cur='';
+  for(const ch of s){ if(/[0-9.]/.test(ch)) cur+=ch; else { if(cur){out.push(cur);cur='';} if(/[+\-*/^()%]/.test(ch)) out.push(ch); } }
+  if(cur) out.push(cur);
+  const res=[]; for(let i=0;i<out.length;i++){ const x=out[i]; if(x==='-'&&(i===0||/[+\-*/^(]/.test(out[i-1]))){res.push('0');res.push('-');} else res.push(x); }
+  return res;
+}
+function toRPN(tok){
+  const prec={'^':4,'*':3,'/':3,'%':3,'+':2,'-':2}, right={'^':1}; const out=[], ops=[];
+  for(const t of tok){
+    if(/^[0-9.]+$/.test(t)){ out.push(t); continue; }
+    if(t==='('){ ops.push(t); continue; }
+    if(t===')'){ while(ops.length&&ops[ops.length-1]!=='(') out.push(ops.pop()); ops.pop(); continue; }
+    if(prec[t]){
+      while(ops.length){
+        const top=ops[ops.length-1];
+        if(prec[top] && ((right[t]?prec[t]<prec[top]:prec[t]<=prec[top]))){ out.push(ops.pop()); } else break;
+      }
+      ops.push(t);
+    }
+  }
+  while(ops.length) out.push(ops.pop()); return out;
+}
+function evalRPN(r){ const st=[]; for(const t of r){
+  if(/^[0-9.]+$/.test(t)){ st.push(parseFloat(t)); continue; }
+  const b=st.pop(), a=st.pop();
+  switch(t){ case '+':st.push(a+b);break; case '-':st.push(a-b);break; case '*':st.push(a*b);break;
+    case '/':st.push(a/b);break; case '%':st.push(a%b);break; case '^':st.push(Math.pow(a,b));break; default: throw 0; }
+} if(st.length!==1) throw 0; return st[0]; }
+
+/* ==== reflection (ELIZA) ==== */
+function reflectRu(s){
+  if(!s) return '';
+  let x = s.toLowerCase().replace(/[^\w\sа-яё-]/gi,' ').replace(/\s+/g,' ').trim();
+  if(!x) return '';
+  const map=[
+    [/\bя\b/g,'ты'],[/\bмне\b/g,'тебе'],[/\bменя\b/g,'тебя'],[/\bмой\b/g,'твой'],[/\bмоя\b/g,'твоя'],
+    [/\bты\b/g,'я'],[/\bтебе\b/g,'мне'],[/\bтебя\b/g,'меня'],[/\bтвой\b/g,'мой'],[/\bтвоя\b/g,'моя']
+  ];
+  let y=x; for(const [r,rep] of map) y=y.replace(r,rep);
+  if(y===x) return '';
+  return `Ты сказал: «${cap(y)}». Почему?`;
+}
+
+/* ==== 3-gram fallback (learns from lines) ==== */
+function build3(lines){
+  const tab={}, tok=s=>s.split(/\s+/).map(t=>t.replace(/[^а-яёa-z0-9'-]/gi,'').toLowerCase()).filter(Boolean);
+  for(const ln of lines){ const t=['__s',...tok(ln),'__e']; for(let i=0;i<t.length-2;i++){ const k=t[i]+'|'+t[i+1]; (tab[k]=tab[k]||[]).push(t[i+2]); } }
+  return {tab,tok};
+}
+function gen3(model, seed='', max=18){
+  const {tab,tok}=model; const sd=tok(seed);
+  let w1='__s', w2=sd[0] || (Object.keys(tab)[0]||'__s').split('|')[0];
+  const out=[];
+  for(let i=0;i<max;i++){
+    const key=w1+'|'+w2, arr=tab[key]||[];
+    if(!arr.length){ const k=Object.keys(tab)[Math.floor(Math.random()*Object.keys(tab).length)]||'__s|__s'; [w1,w2]=k.split('|'); continue; }
+    const w3 = arr[Math.floor(Math.random()*arr.length)];
+    if(w3==='__e') break; out.push(w3); w1=w2; w2=w3;
+  }
+  let s=out.join(' '); if(!s) s="Понял.";
+  s=s.replace(/\s+([.,!?])/g,'$1'); if(!/[.!?…]$/.test(s)) s+='.'; return cap(s);
+}
+
+/* ==== main reply ==== */
+const BASE = ["...","Интересно.","Хороший вопрос.","Продолжай.","Сформулируй точнее."];
+function reply(u){
+  const ut=u.trim(); const low=ut.toLowerCase();
+
+  const learned = learnFrom(ut); if(learned) return learned;
+
+  for(const t of TRIG){ if(t.k.some(k=>low.includes(k))) return pick(t.r); }
+
+  const facts = checkFacts(ut); if(facts) return facts;
+
+  const math = tryMath(ut); if(math) return math;
+
+  if(Math.random()<0.44){ const refl = reflectRu(ut); if(refl) return refl; }
+
+  const lines = weightedLines(); const model = build3([...BASE,...lines]);
+  return gen3(model, seedFrom(ut), 16);
+}
+function seedFrom(s){
+  const t=s.split(/\s+/).map(x=>x.replace(/[^а-яёa-z0-9'-]/gi,'')).filter(Boolean);
+  const good=t.filter(w=>w.length>3); return (good[0]||t[0]||'');
+}
+function weightedLines(){
+  const L = S.lines.slice(-160), out=[]; const N=L.length||1;
+  for(let i=0;i<N;i++){ const w=Math.max(1,Math.round(((i+1)/N)**1.2 * 4)); for(let j=0;j<w;j++) out.push(L[i]); }
+  return out;
+}
+function pick(a){ return a[Math.floor(Math.random()*a.length)] || a[0] || ''; }
+
+/* ==== UI send ==== */
+SEND.addEventListener('click', send);
+INPUT.addEventListener('keydown', e=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); send(); } });
+CLEAR.addEventListener('click', ()=>{ S.name=''; S.likes=[]; S.facts={}; S.lines=[]; save(); addMsg("Память очищена."); });
+
+function send(){
+  const text = INPUT.value.trim(); if(!text) return;
+  addMsg(text,'me'); INPUT.value='';
+  S.lines.push(text); S.lines=S.lines.slice(-300); save();
+
+  setTimeout(()=>{
+    const out = reply(text);
+    addMsg(out,'bot');
+    speak(out);
+    S.lines.push(out); S.lines=S.lines.slice(-300); save();
+  }, 180 + Math.random()*360);
+}
+
+/* ==== TTS + simple mouth sync ==== */
+const mouthEl = document.getElementById('mouth');
+let speaking = false; let mouthTimer=null;
+function speak(text){
+  if(!voiceToggle.checked || !('speechSynthesis' in window)) return;
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'ru-RU';
+  // choose voice by "Evie/Boibot" hint
+  const voices = speechSynthesis.getVoices();
+  const preferFemale = voiceType.value==='evie';
+  let v = null;
+  if(voices && voices.length){
+    // heuristic pick
+    const ruVoices = voices.filter(x=>x.lang && x.lang.toLowerCase().includes('ru'));
+    if(ruVoices.length){
+      v = preferFemale
+        ? (ruVoices.find(x=>/female|жен/i.test(x.name)) || ruVoices[0])
+        : (ruVoices.find(x=>/male|муж/i.test(x.name)) || ruVoices[0]);
+    } else {
+      v = voices[0];
+    }
+  }
+  if(v) u.voice = v;
+  u.rate = 1.0; u.pitch = preferFemale ? 1.05 : 0.95; u.volume = 1.0;
+
+  u.onstart = ()=> startMouth();
+  u.onend = ()=> stopMouth();
+  speechSynthesis.cancel(); // stop previous
+  speechSynthesis.speak(u);
+}
+function startMouth(){
+  speaking = true;
+  if(mouthTimer) clearInterval(mouthTimer);
+  mouthTimer = setInterval(()=>{
+    // toggle mouth curve to simulate talking
+    const amp = Math.random()*8 + 2;
+    mouthEl.setAttribute('d', `M45 95 Q70 ${95+amp*2} 95 95`);
+  }, 90);
+}
+function stopMouth(){
+  speaking = false;
+  if(mouthTimer) clearInterval(mouthTimer);
+  mouthEl.setAttribute('d','M45 95 Q70 112 95 95');
+}
+// load voices async on some browsers
+if('speechSynthesis' in window){
+  window.speechSynthesis.onvoiceschanged = ()=>{};
+}
+
+// greet
+if(S.lines.length===0){
+  addMsg("Привет. Я MasloChatBot."); 
+}
+
+/* ================================================================== */
+</script>
+</body>
+</html>
